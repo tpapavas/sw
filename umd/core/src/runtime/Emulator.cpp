@@ -1395,6 +1395,12 @@ if (*opDesc.in_precision() == EMU_FORMAT_FF16) {
 
     out_unpacked_int8 = new int8_t[Co * Ho * Wo];
 
+    // Fused ReLU folds into the int8 saturation: ONNC requantizes the
+    // conv straight to the ReLU output scale (no separate ReLU rescale),
+    // so clamp(max(sum, 0), -128, 127) == clamp(sum, 0, 127).
+    int64_t lower = (*opDesc.has_relu() == 1) ? 0 : -128;
+    int64_t upper = 127;
+
     for (int c0 = 0; c0 < Co; c0++) {
         for (int y0 = 0; y0 < Ho; y0++) {
             for (int x0 = 0; x0 < Wo; x0++) {
@@ -1441,10 +1447,6 @@ if (*opDesc.in_precision() == EMU_FORMAT_FF16) {
 
                 sum = sum + bias[c0];
 
-                int64_t lower = -128;
-                int64_t upper = 127;
-
-                // out_unpacked_int8[(c0 * Ho + y0) * Wo + x0] = sum;
                 out_unpacked_int8[(c0 * Ho + y0) * Wo + x0] = std::max(lower, std::min(sum, upper));
             }
         }
