@@ -15,7 +15,9 @@ WARN_FLAGS := -Wno-unused-variable
 
 # the board's instruction set; NVDLA_VERILATED must match the gem5 build.
 # -I include: our stand-ins for headers that only exist on Linux.
+# -include compat.h: Linux names mapped to ordinary ones.
 CC := $(CROSS)gcc -march=rv64gc -mabi=lp64d -mcmodel=medany -g -DNVDLA_VERILATED -I$(HERE)/include \
+      -include $(HERE)/include/compat.h \
       $(WARN_FLAGS)
 
 KUMD_MAKE = $(MAKE) ROOT=$(UMD) TOOLCHAIN_PREFIX=$(CROSS) MODULE_CC="$(CC)" BUILDOUT=$(OUT)
