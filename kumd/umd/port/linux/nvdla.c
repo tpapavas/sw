@@ -208,7 +208,7 @@ NvDlaSubmit(void *session_handle, void *device_handle, NvDlaTask *pTasks, NvU32 
 
             address_list[i][j].handle = (uint32_t)mem_handle->fd;
             address_list[i][j].offset = pTasks[i].address_list[j].offset;
-            address_list[i][j].v_addr = pTasks[i].address_list[j].vAddr;
+            address_list[i][j].v_addr = (uint64_t)pTasks[i].address_list[j].vAddr;
         }
 
         tasks[i].network = network;
