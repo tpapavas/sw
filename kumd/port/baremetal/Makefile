@@ -16,7 +16,9 @@ WARN_FLAGS := -Wno-unused-variable
 # the board's instruction set; NVDLA_VERILATED must match the gem5 build.
 # -I include: our stand-ins for headers that only exist on Linux.
 # -include compat.h: Linux names mapped to ordinary ones.
-CC := $(CROSS)gcc -march=rv64gc -mabi=lp64d -mcmodel=medany -g -DNVDLA_VERILATED -I$(HERE)/include \
+# NVDLA_BAREMETAL: for the few places in kumd's own sources that differ bare-metal (Server.cpp leaves out the
+# server mode, which needs a network).
+CC := $(CROSS)gcc -march=rv64gc -mabi=lp64d -mcmodel=medany -g -DNVDLA_VERILATED -DNVDLA_BAREMETAL -I$(HERE)/include \
       -include $(HERE)/include/compat.h \
       $(WARN_FLAGS)
 

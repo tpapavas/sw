@@ -30,6 +30,22 @@
 #include "RuntimeTest.h"
 #include "Server.h"
 
+#ifdef NVDLA_BAREMETAL
+
+/* Bare-metal build: no server mode (-s), there is no network. main() still calls runServer(), so it stays,
+ * and only says so. */
+#include <cstdio>
+
+NvDlaError runServer(const TestAppArgs* appArgs, TestInfo *testInfo)
+{
+    (void)appArgs;
+    (void)testInfo;
+    printf("[kumd stub] runServer: Server mode is not available bare-metal\n");
+    return NvDlaError_NotSupported;
+}
+
+#else
+
 #include "nvdla/IRuntime.h"
 
 #include "nvdla_os_inf.h"
@@ -684,3 +700,5 @@ NvDlaError runServer(const TestAppArgs* appArgs, TestInfo *testInfo)
 fail:
     return e;
 }
+
+#endif /* NVDLA_BAREMETAL */
