@@ -20,8 +20,16 @@ CC := $(CROSS)gcc -march=rv64gc -mabi=lp64d -mcmodel=medany -g -DNVDLA_VERILATED
 
 KUMD_MAKE = $(MAKE) ROOT=$(UMD) TOOLCHAIN_PREFIX=$(CROSS) MODULE_CC="$(CC)" BUILDOUT=$(OUT)
 
-.PHONY: all runtime app clean
-all: runtime app
+# src/*.c: the code kumd needs and bare-metal lacks (only what is specific to kumd; general things such as threads
+# belong to the port). Our own files, so our own rule.
+STUB_OBJS := $(patsubst $(HERE)/src/%.c,$(OUT)/stubs/%.o,$(wildcard $(HERE)/src/*.c))
+
+.PHONY: all runtime app stubs clean
+all: runtime app stubs
+stubs: $(STUB_OBJS)
+$(OUT)/stubs/%.o: $(HERE)/src/%.c $(HERE)/Makefile $(wildcard $(HERE)/include/*.h)
+	@mkdir -p $(@D)
+	$(CC) -std=c99 -Wall -c $< -o $@
 runtime:
 	$(KUMD_MAKE) -C $(UMD)/core/src/runtime
 app:
