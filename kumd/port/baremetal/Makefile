@@ -10,9 +10,13 @@ UMD  := $(abspath $(HERE)/../../umd)
 OUT  ?= $(UMD)/out-baremetal
 CROSS ?= $(abspath $(HERE)/../../../../../tools/riscv-none-elf/bin)/riscv-none-elf-
 
+# warnings we silence in the bare-metal build
+WARN_FLAGS := -Wno-unused-variable
+
 # the board's instruction set; NVDLA_VERILATED must match the gem5 build.
 # -I include: our stand-ins for headers that only exist on Linux.
-CC := $(CROSS)gcc -march=rv64gc -mabi=lp64d -mcmodel=medany -g -DNVDLA_VERILATED -I$(HERE)/include
+CC := $(CROSS)gcc -march=rv64gc -mabi=lp64d -mcmodel=medany -g -DNVDLA_VERILATED -I$(HERE)/include \
+      $(WARN_FLAGS)
 
 KUMD_MAKE = $(MAKE) ROOT=$(UMD) TOOLCHAIN_PREFIX=$(CROSS) MODULE_CC="$(CC)" BUILDOUT=$(OUT)
 

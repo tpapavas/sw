@@ -132,8 +132,8 @@ dla_get_op_desc(struct dla_task *task, int16_t index,
 			}
 
 			// [gem5-plus-SE] put u__desc data to desc_cache pointer
-			uint8_t *src = u__desc;
-			uint8_t* dst = desc;
+			uint8_t *src = (uint8_t*)u__desc;
+			uint8_t* dst = (uint8_t*)desc;
 			for (int i_byte = 0; i_byte < sizeof(struct dla_common_op_desc); i_byte++) {
 				dst[i_byte] = src[i_byte];
 			}

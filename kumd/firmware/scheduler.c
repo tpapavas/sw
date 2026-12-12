@@ -62,7 +62,7 @@ static inline uint16_t
 get_op_stage_id(struct dla_common_op_desc* op_desc) {
 	int16_t single_batch_op_index = op_desc->index / dla_get_engine()->num_batches;
 	uint16_t num_stages = dla_get_engine()->num_stages;
-	uint16_t* stage_limits = &dla_get_engine()->stage_limits;
+	uint16_t* stage_limits = (uint16_t*)(&dla_get_engine()->stage_limits);
 
 	for (int i = 0; i < num_stages-1; i++) {
 		if (single_batch_op_index < stage_limits[i]) {
@@ -174,7 +174,7 @@ dla_read_lut(struct dla_engine *engine, int16_t index, void *dst)
 			(sizeof(struct dla_lut_param) * (uint64_t)index));
 	
 	// dst = (void *) u__lut;
-	uint8_t *src = u__lut;
+	uint8_t *src = (uint8_t*)u__lut;
 	uint8_t *my_dst = dst;
 	for (int i_byte = 0; i_byte < sizeof(struct dla_lut_param); i_byte++) {
 		my_dst[i_byte] = src[i_byte];
@@ -304,8 +304,8 @@ dla_read_config(struct dla_task *task, struct dla_processor *processor,
 		goto exit;
 	
 	// group->operation_desc = u__operation_desc;
-	uint8_t *src = u__operation_desc;
-	uint8_t* dst = group->operation_desc;
+	uint8_t *src = (uint8_t*)u__operation_desc;
+	uint8_t* dst = (uint8_t*)(group->operation_desc);
 	for (int i_byte = 0; i_byte < sizeof(union dla_operation_container); i_byte++) {
 		dst[i_byte] = src[i_byte];
 	}
@@ -441,8 +441,8 @@ dla_read_config(struct dla_task *task, struct dla_processor *processor,
 		goto exit;
 
 	// group->surface_desc = u__surface_desc;
-	src = u__surface_desc;
-	dst = group->surface_desc;
+	src = (uint8_t*)u__surface_desc;
+	dst = (uint8_t*)group->surface_desc;
 	for (int i_byte = 0; i_byte < sizeof(union dla_surface_container); i_byte++) {
 		dst[i_byte] = src[i_byte];
 	}
