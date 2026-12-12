@@ -137,7 +137,7 @@ int32_t u__nvdla_submit(/* struct drm_device *drm, */void *arg /*, struct drm_fi
 	// config_data->rubik_enable = false;
 	config_data->weight_compress_support = false;
 
-	nvdla_dev->base = 0x40000000;
+	nvdla_dev->base = (void*)0x40000000;
 	nvdla_dev->config_data = config_data;
 
 	// [MULTI-CORE]
