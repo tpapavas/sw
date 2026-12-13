@@ -13,12 +13,19 @@ CROSS ?= $(abspath $(HERE)/../../../../../tools/riscv-none-elf/bin)/riscv-none-e
 # warnings we silence in the bare-metal build
 WARN_FLAGS := -Wno-unused-variable
 
-# the board's instruction set; NVDLA_VERILATED must match the gem5 build.
+# NVDLA_VERILATED    register read protocol of the Verilated NVDLA; must match the gem5 build
+# NVDLA_BAREMETAL    for the few places in kumd's own sources that differ bare-metal (Server.cpp leaves out the
+#                    server mode, which needs a network)
+# _POSIX_*           make newlib's <time.h> declare clock_gettime, nanosleep and CLOCK_MONOTONIC
+DEFINES := -DNVDLA_VERILATED \
+           -DNVDLA_BAREMETAL \
+           -D_POSIX_TIMERS \
+           -D_POSIX_MONOTONIC_CLOCK
+
+# the compiler, for the board's instruction set.
 # -I include: our stand-ins for headers that only exist on Linux.
 # -include compat.h: Linux names mapped to ordinary ones.
-# NVDLA_BAREMETAL: for the few places in kumd's own sources that differ bare-metal (Server.cpp leaves out the
-# server mode, which needs a network).
-CC := $(CROSS)gcc -march=rv64gc -mabi=lp64d -mcmodel=medany -g -DNVDLA_VERILATED -DNVDLA_BAREMETAL -I$(HERE)/include \
+CC := $(CROSS)gcc -march=rv64gc -mabi=lp64d -mcmodel=medany -g $(DEFINES) -I$(HERE)/include \
       -include $(HERE)/include/compat.h \
       $(WARN_FLAGS)
 
