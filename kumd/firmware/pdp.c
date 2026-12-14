@@ -307,7 +307,7 @@ processor_pdp_program(struct dla_processor_group *group)
 	if (ret)
 		goto exit;
 
-	if (pdp_surface->dst_data.address != -1)
+	if (pdp_surface->dst_data.address != -1) {
 		dla_get_dma_cube_address(engine->driver_context,
 					engine->task->task_data,
 					pdp_surface->dst_data.address,
@@ -318,6 +318,7 @@ processor_pdp_program(struct dla_processor_group *group)
 			+ task->address_list[pdp_surface->dst_data.address].offset
 			+ pdp_surface->dst_data.offset;
 		dla_debug("[KUMD] pdp: output_address: 0x%08x", output_address);
+	}
 
 	if (pdp_surface->src_data.type != DLA_MEM_HW) {
 		/* PDP RDMA */

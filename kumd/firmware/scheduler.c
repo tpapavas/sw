@@ -1311,19 +1311,18 @@ dla_initiate_processors(struct dla_engine *engine)
 		}
 
         for (ii = 0; ii < engine->num_dlas; ii++) {
-		processor = &engine->processors[0][consumer->op_type];
-        processor = &engine->processors[ii][consumer->op_type];
-            dla_debug("Check custom dependencies");
-            if (check_custom_deps(consumer, processor)) {
-                dla_debug("custom dependencies solved");
+			processor = &engine->processors[ii][consumer->op_type];
+			dla_debug("Check custom dependencies");
+			if (check_custom_deps(consumer, processor)) {
+				dla_debug("custom dependencies solved");
 
-		ret = dla_submit_operation(processor, consumer, 0);
-		dla_put_op_desc(consumer);
-		if (ret && ret != ERR(PROCESSOR_BUSY)) {
-			dla_error("Failed to submit %s op from index %u\n",
-						processor->name, index);
-			goto exit;
-		}
+				ret = dla_submit_operation(processor, consumer, 0);
+				dla_put_op_desc(consumer);
+				if (ret && ret != ERR(PROCESSOR_BUSY)) {
+					dla_error("Failed to submit %s op from index %u\n",
+								processor->name, index);
+					goto exit;
+				}
 
                 break; // if custom deps solved
             } // custom deps
