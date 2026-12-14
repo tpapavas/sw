@@ -16,11 +16,12 @@ WARN_FLAGS := -Wno-unused-variable
 # NVDLA_VERILATED    register read protocol of the Verilated NVDLA; must match the gem5 build
 # NVDLA_BAREMETAL    for the few places in kumd's own sources that differ bare-metal (Server.cpp leaves out the
 #                    server mode, which needs a network)
-# _POSIX_*           make newlib's <time.h> declare clock_gettime, nanosleep and CLOCK_MONOTONIC
+# _POSIX_*           make newlib's headers declare clock_gettime, nanosleep, CLOCK_MONOTONIC and the pthread functions
 DEFINES := -DNVDLA_VERILATED \
            -DNVDLA_BAREMETAL \
            -D_POSIX_TIMERS \
-           -D_POSIX_MONOTONIC_CLOCK
+           -D_POSIX_MONOTONIC_CLOCK \
+           -D_POSIX_THREADS
 
 # the compiler, for the board's instruction set.
 # -I include: our stand-ins for headers that only exist on Linux.
