@@ -3,13 +3,14 @@
 #
 #   make -k        -k: go on after a failed file, to see all errors
 #
-# So far this compiles and combines (ld -r, one *.mod.o per kumd module). Linking with the bare-metal port
-# (nvdla_quantization, baremetal_port) is the next step.
+# Then the bare-metal port (nvdla_quantization, baremetal_port/baremetal.mk) links the result into
+# $(OUT)/port/nvdla_runtime/nvdla_runtime.elf.
 
 HERE := $(patsubst %/,%,$(dir $(abspath $(lastword $(MAKEFILE_LIST)))))
 UMD  := $(abspath $(HERE)/../../umd)
 OUT  ?= $(UMD)/out-baremetal
 CROSS ?= $(abspath $(HERE)/../../../../../tools/riscv-none-elf/bin)/riscv-none-elf-
+PORT  ?= $(abspath $(HERE)/../../../../../nvdla_quantization-baremetal/baremetal_port)
 
 # warnings we silence in the bare-metal build
 WARN_FLAGS := -Wno-unused-variable
@@ -49,8 +50,8 @@ APP_OBJ     := $(OUT)/nvdla_runtime/nvdla_runtime.mod.o
 # belong to the port). Our own files, so our own rule.
 STUB_OBJS := $(patsubst $(HERE)/src/%.c,$(OUT)/stubs/%.o,$(wildcard $(HERE)/src/*.c))
 
-.PHONY: all runtime app stubs clean
-all: runtime app stubs
+.PHONY: all runtime app stubs link clean
+all: link
 stubs: $(STUB_OBJS)
 $(OUT)/stubs/%.o: $(HERE)/src/%.c $(HERE)/Makefile $(wildcard $(HERE)/include/*.h)
 	@mkdir -p $(@D)
@@ -59,5 +60,10 @@ runtime:
 	$(KUMD_MAKE) MODULE_EXTRA_OBJS=$(M5OPS) -C $(UMD)/core/src/runtime $(RUNTIME_OBJ)
 app:
 	$(KUMD_MAKE) -C $(UMD)/apps/runtime $(APP_OBJ)
+# The program: what was built above, handed to the port's build as ready-made objects (SRCS is empty). It runs as a
+# make of its own, because baremetal.mk has its own CC, all and clean.
+link: runtime app stubs
+	$(MAKE) -f $(PORT)/baremetal.mk APP=nvdla_runtime SRCS= APP_LIBS="$(APP_OBJ) $(RUNTIME_OBJ) $(STUB_OBJS)" \
+	    CROSS=$(CROSS) BUILD=$(OUT)/port
 clean:
 	rm -rf $(OUT)
