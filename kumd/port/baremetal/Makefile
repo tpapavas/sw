@@ -3,7 +3,8 @@
 #
 #   make -k        -k: go on after a failed file, to see all errors
 #
-# So far this only compiles. Linking with the bare-metal port (nvdla_quantization, baremetal_port) is the next step.
+# So far this compiles and combines (ld -r, one *.mod.o per kumd module). Linking with the bare-metal port
+# (nvdla_quantization, baremetal_port) is the next step.
 
 HERE := $(patsubst %/,%,$(dir $(abspath $(lastword $(MAKEFILE_LIST)))))
 UMD  := $(abspath $(HERE)/../../umd)
@@ -30,7 +31,19 @@ CC := $(CROSS)gcc -march=rv64gc -mabi=lp64d -mcmodel=medany -g $(DEFINES) -I$(HE
       -include $(HERE)/include/compat.h \
       $(WARN_FLAGS)
 
-KUMD_MAKE = $(MAKE) ROOT=$(UMD) TOOLCHAIN_PREFIX=$(CROSS) MODULE_CC="$(CC)" BUILDOUT=$(OUT)
+# MODULE_LD: kumd's ld for the combine step. This toolchain's ld assumes 32 bit unless told otherwise.
+KUMD_MAKE = $(MAKE) ROOT=$(UMD) TOOLCHAIN_PREFIX=$(CROSS) MODULE_CC="$(CC)" MODULE_LD="$(CROSS)ld -m elf64lriscv" \
+            BUILDOUT=$(OUT)
+
+# the gem5 instructions (m5_nvdla_*) the runtime combines into itself; kumd's Makefile names the ARM object
+M5OPS := $(UMD)/core/src/runtime/include/gem5/m5ops_plus_riscv.o
+
+# What kumd's Makefiles give us: one *.mod.o per "module" (folder), its objects bundled with ld -r. Bare-metal does
+# not need the bundling; it is how kumd's build is written, the same for Linux and SE. There the runtime's bundle then
+# goes into libnvdla_runtime.a, and the app's bundle is linked against it into a Linux program (-pthread, libjpeg).
+# We ask for the two bundles only and stop there: the program is linked by the bare-metal port instead.
+RUNTIME_OBJ := $(OUT)/libnvdla_runtime/libnvdla_runtime.mod.o
+APP_OBJ     := $(OUT)/nvdla_runtime/nvdla_runtime.mod.o
 
 # src/*.c: the code kumd needs and bare-metal lacks (only what is specific to kumd; general things such as threads
 # belong to the port). Our own files, so our own rule.
@@ -43,8 +56,8 @@ $(OUT)/stubs/%.o: $(HERE)/src/%.c $(HERE)/Makefile $(wildcard $(HERE)/include/*.
 	@mkdir -p $(@D)
 	$(CC) -std=c99 -Wall -c $< -o $@
 runtime:
-	$(KUMD_MAKE) -C $(UMD)/core/src/runtime
+	$(KUMD_MAKE) MODULE_EXTRA_OBJS=$(M5OPS) -C $(UMD)/core/src/runtime $(RUNTIME_OBJ)
 app:
-	$(KUMD_MAKE) -C $(UMD)/apps/runtime
+	$(KUMD_MAKE) -C $(UMD)/apps/runtime $(APP_OBJ)
 clean:
 	rm -rf $(OUT)
