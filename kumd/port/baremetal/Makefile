@@ -1,6 +1,8 @@
 # kumd for bare-metal gem5 RISC-V, built by kumd's OWN Makefiles (umd/core/src/runtime, umd/apps/runtime): same
 # sources, include paths and flags as the Linux build. Only the compiler and the output folder are different.
 #
+#   make           optimised, into umd/out-baremetal
+#   make DEBUG=1   not optimised (-O0), for stepping in gdb, into umd/out-baremetal-debug
 #   make -k        -k: go on after a failed file, to see all errors
 #
 # Then the bare-metal port (nvdla_quantization, baremetal_port/baremetal.mk) links the result into
@@ -8,7 +10,9 @@
 
 HERE := $(patsubst %/,%,$(dir $(abspath $(lastword $(MAKEFILE_LIST)))))
 UMD  := $(abspath $(HERE)/../../umd)
-OUT  ?= $(UMD)/out-baremetal
+DEBUG ?= 0
+# a folder per build: kumd's Makefiles do not notice changed flags, so the two must not share objects
+OUT  ?= $(UMD)/out-baremetal$(if $(filter 1,$(DEBUG)),-debug)
 CROSS ?= $(abspath $(HERE)/../../../../../tools/riscv-none-elf/bin)/riscv-none-elf-
 PORT  ?= $(abspath $(HERE)/../../../../../nvdla_quantization-baremetal/baremetal_port)
 
@@ -34,7 +38,8 @@ CC := $(CROSS)gcc -march=rv64gc -mabi=lp64d -mcmodel=medany -g $(DEFINES) -I$(HE
 
 # MODULE_LD: kumd's ld for the combine step. This toolchain's ld assumes 32 bit unless told otherwise.
 KUMD_MAKE = $(MAKE) ROOT=$(UMD) TOOLCHAIN_PREFIX=$(CROSS) MODULE_CC="$(CC)" MODULE_LD="$(CROSS)ld -m elf64lriscv" \
-            BUILDOUT=$(OUT)
+            BUILDOUT=$(OUT) $(if $(filter 1,$(DEBUG)),MODULE_OPTFLAGS=-O0)
+# (MODULE_OPTFLAGS replaces kumd's own -O2 (runtime) and -Os (app), for debugging only)
 
 # the gem5 instructions (m5_nvdla_*) the runtime combines into itself; kumd's Makefile names the ARM object
 M5OPS := $(UMD)/core/src/runtime/include/gem5/m5ops_plus_riscv.o
@@ -55,7 +60,8 @@ all: link
 stubs: $(STUB_OBJS)
 $(OUT)/stubs/%.o: $(HERE)/src/%.c $(HERE)/Makefile $(wildcard $(HERE)/include/*.h)
 	@mkdir -p $(@D)
-	$(CC) -std=c99 -Wall -c $< -o $@
+	$(CC) $(if $(filter 1,$(DEBUG)),-O0,-O2) -std=c99 -Wall -I$(UMD)/external/libjpeg-turbo -I$(UMD)/external/include \
+	    -c $< -o $@
 runtime:
 	$(KUMD_MAKE) MODULE_EXTRA_OBJS=$(M5OPS) -C $(UMD)/core/src/runtime $(RUNTIME_OBJ)
 app:
@@ -64,6 +70,6 @@ app:
 # make of its own, because baremetal.mk has its own CC, all and clean.
 link: runtime app stubs
 	$(MAKE) -f $(PORT)/baremetal.mk APP=nvdla_runtime SRCS= APP_LIBS="$(APP_OBJ) $(RUNTIME_OBJ) $(STUB_OBJS)" \
-	    CROSS=$(CROSS) BUILD=$(OUT)/port
+	    CROSS=$(CROSS) DEBUG=$(DEBUG) BUILD=$(OUT)/port
 clean:
 	rm -rf $(OUT)

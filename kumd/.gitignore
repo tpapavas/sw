@@ -9,4 +9,5 @@
 .*.swp
 /umd/out
 /umd/out-baremetal
+/umd/out-baremetal-debug
 /umd/out-variants
