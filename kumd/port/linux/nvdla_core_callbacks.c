@@ -525,7 +525,7 @@ int32_t dla_data_write(void *driver_context, void *task_data,
 				void *src, uint64_t dst,
 				uint32_t size, uint64_t offset)
 {
-	int32_t ret;
+	int32_t ret = 0;
 	void *ptr = NULL;
 	struct dma_buf *buf;
 	struct nvdla_mem_handle *handles;
@@ -573,7 +573,7 @@ int32_t dla_data_read(void *driver_context, void *task_data,
 				uint64_t src, void *dst,
 				uint32_t size, uint64_t offset)
 {
-	int32_t ret;
+	int32_t ret = 0;
 	void *ptr = NULL;
 	struct dma_buf *buf;
 	struct nvdla_mem_handle *handles;

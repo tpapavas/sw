@@ -78,7 +78,7 @@ static int32_t nvdla_fill_task_desc(struct nvdla_ioctl_submit_task *local_task,
 				struct nvdla_task *task)
 {
 	printf("[KUMD] nvdla_fill_task_desc()\n");
-	struct nvdla_mem_handle *handles;
+	struct nvdla_mem_handle *handles = NULL;
 
 	/* update task desc fields */
 	/*
