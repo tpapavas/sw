@@ -8,6 +8,5 @@
 .*.cmd
 .*.swp
 /umd/out
-/umd/out-baremetal
-/umd/out-baremetal-debug
+/umd/out-baremetal*
 /umd/out-variants

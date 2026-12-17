@@ -358,6 +358,17 @@ static NvDlaError readLoadable(const TestAppArgs* appArgs, TestInfo* i)
         ORIGINATE_ERROR_FAIL(NvDlaError_BadParameter, "read wrong size for buffer? %d\n", actually_read);
     }
 
+#ifdef NVDLA_DUMP_BEFORE_SUBMIT
+    {
+        FILE *f = fopen("loadable_read.bin", "wb");
+        if (f) {
+            fwrite(buf, 1, actually_read, f);
+            fclose(f);
+        }
+        printf("[dump] loadable_read.bin: %zu bytes\n", actually_read);
+    }
+#endif
+
     i->pData = buf;
 
 fail:
@@ -469,8 +480,10 @@ NvDlaError run(const TestAppArgs* appArgs, TestInfo* i)
     PROPAGATE_ERROR_FAIL(loadLoadable(appArgs, i));
 
     /* Start emulator */
+#ifndef NVDLA_DUMP_BEFORE_SUBMIT /* the dump ends the program before the emulator's thread has any work */
     if (!i->runtime->initEMU())
         ORIGINATE_ERROR(NvDlaError_DeviceNotFound, "runtime->initEMU() failed");
+#endif
 
     /* Run test */
     PROPAGATE_ERROR_FAIL(runTest(appArgs, i));

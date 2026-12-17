@@ -62,6 +62,21 @@ using std::list;
 // Initialize static memory
 static char *static_ptr = (char *) STATIC_MEM_BASE_ADDR;;
 
+#ifdef NVDLA_DUMP_BEFORE_SUBMIT
+// Check of what was read: everything allocated in the NVDLA's memory (weights, converted input image) as it is just
+// before the first task would start, written to nvdla_mem.bin. Then the program ends; no NVDLA is needed.
+static void dumpNvdlaMemoryAndExit()
+{
+    size_t size = static_ptr - (char *) STATIC_MEM_BASE_ADDR;
+    FILE *f = fopen("nvdla_mem.bin", "wb");
+    bool ok = f && fwrite((const void *) STATIC_MEM_BASE_ADDR, 1, size, f) == size;
+    if (f && fclose(f) != 0)
+        ok = false;
+    printf("[dump] nvdla_mem.bin: %zu bytes from 0x%x %s\n", size, STATIC_MEM_BASE_ADDR, ok ? "written" : "FAILED");
+    exit(ok ? 0 : 1);
+}
+#endif
+
 void *staticAlloc(size_t bytes)
 {
     if (static_ptr + bytes < (char *) STATIC_MEM_BASE_ADDR + STATIC_MEM_TOTL_SIZE)
@@ -899,6 +914,9 @@ NvDlaError Runtime::submitInternal()
                     fillTaskAddressList(task, &dla_task);
                     std::cout << "[Runtime::submitInternal]   fillTaskAddressList() done\n";
 
+#ifdef NVDLA_DUMP_BEFORE_SUBMIT
+                    dumpNvdlaMemoryAndExit();
+#endif
                     std::cout << "[Runtime::submitInternal]   Calling NvDlaSubmit(DLA1)\n";
                     PROPAGATE_ERROR_FAIL( NvDlaSubmit(NULL, dev, &dla_task, 1, net, deps, ops, surfs, luts, num_dlas, num_batches, bs_sched_type) );
                     std::cout << "[Runtime::submitInternal]   NvDlaSubmit(DLA1) OK\n";

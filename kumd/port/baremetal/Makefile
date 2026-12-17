@@ -3,6 +3,8 @@
 #
 #   make           optimised, into umd/out-baremetal
 #   make DEBUG=1   not optimised (-O0), for stepping in gdb, into umd/out-baremetal-debug
+#   make DUMP=1    saves what was read (loadable, NVDLA memory) and exits before the first NVDLA task, into
+#                  umd/out-baremetal-dump
 #   make -k        -k: go on after a failed file, to see all errors
 #
 # Then the bare-metal port (nvdla_quantization, baremetal_port/baremetal.mk) links the result into
@@ -12,7 +14,8 @@ HERE := $(patsubst %/,%,$(dir $(abspath $(lastword $(MAKEFILE_LIST)))))
 UMD  := $(abspath $(HERE)/../../umd)
 DEBUG ?= 0
 # a folder per build: kumd's Makefiles do not notice changed flags, so the two must not share objects
-OUT  ?= $(UMD)/out-baremetal$(if $(filter 1,$(DEBUG)),-debug)
+DUMP ?= 0
+OUT  ?= $(UMD)/out-baremetal$(if $(filter 1,$(DEBUG)),-debug)$(if $(filter 1,$(DUMP)),-dump)
 CROSS ?= $(abspath $(HERE)/../../../../../tools/riscv-none-elf/bin)/riscv-none-elf-
 PORT  ?= $(abspath $(HERE)/../../../../../nvdla_quantization-baremetal/baremetal_port)
 
@@ -27,7 +30,8 @@ DEFINES := -DNVDLA_VERILATED \
            -DNVDLA_BAREMETAL \
            -D_POSIX_TIMERS \
            -D_POSIX_MONOTONIC_CLOCK \
-           -D_POSIX_THREADS
+           -D_POSIX_THREADS \
+           $(if $(filter 1,$(DUMP)),-DNVDLA_DUMP_BEFORE_SUBMIT)
 
 # the compiler, for the board's instruction set.
 # -I include: our stand-ins for headers that only exist on Linux.
