@@ -4,6 +4,9 @@
  *   - Locks, and signals to a condition: succeed and do nothing. Correct as long as there is only one thread.
  *   - Creating, joining or waiting for another thread: cannot work, so they say so and end the program. Returning an
  *     error instead would leave kumd waiting forever (Runtime::initEMU loops until the emulator thread answers).
+ *
+ * By default kumd is built without its emulator thread (NO_THREADS=1, see ../../Makefile), so it only calls the first
+ * group. With NO_THREADS=0 it creates the thread and stops here.
  */
 #include <pthread.h>
 #include <sched.h>

@@ -148,6 +148,36 @@ Emulator::~Emulator()
     pthread_mutex_destroy(&m_queueLock);
 }
 
+#ifdef NVDLA_NO_THREADS
+
+/* No emulator thread: submit() runs the task itself. The runtime always submits with blocking = true, i.e. it waits for
+ * the task to finish, so the order of the work is the same as with the thread. */
+bool Emulator::ping()
+{
+    return m_threadActive;
+}
+
+NvDlaError Emulator::submit(NvU8* task_mem, bool blocking)
+{
+    NVDLA_UNUSED(blocking);
+    runTask(task_mem);
+    return NvDlaSuccess;
+}
+
+NvDlaError Emulator::start()
+{
+    m_threadActive = true;
+    return NvDlaSuccess;
+}
+
+bool Emulator::stop()
+{
+    m_threadActive = false;
+    return true;
+}
+
+#else
+
 bool Emulator::ping()
 {
     pthread_mutex_lock(&m_queueLock);
@@ -221,8 +251,6 @@ bool Emulator::run()
     m_threadActive = true;
     pthread_mutex_unlock(&m_queueLock);
 
-    EMUInterface* emu_if = new EMUInterfaceA();
-
     NvDlaDebugPrintf("Emulator starting\n");
 
     while (true)
@@ -242,31 +270,7 @@ bool Emulator::run()
         pthread_mutex_unlock(&m_queueLock);
 
         {
-            NvDlaDebugPrintf("Work Found!\n");
-
-            EMUTaskDescAccessor task_desc = emu_if->taskDescAccessor(task_mem);
-
-            NvU32 numAddresses = *task_desc.numAddresses();
-            std::vector<NvU8*> mappedAddressList;
-            mappedAddressList.resize(numAddresses);
-
-            // Replace all mem handles with mapped addresses
-            for (NvU32 ii=0; ii<numAddresses; ii++)
-            {
-                void* base = *((void **)task_desc.addressList(ii).hMem());
-                NvU32 offset = *task_desc.addressList(ii).offset();
-
-                if (base == 0) {
-                    mappedAddressList[ii] = NULL;
-                }
-                else {
-                    mappedAddressList[ii] = (NvU8*)base + offset;
-                }
-            }
-
-            // Process the task
-            processTask(task_mem, mappedAddressList);
-            NvDlaDebugPrintf("Work Done\n");
+            runTask(task_mem);
 
             pthread_mutex_lock(&m_queueLock);
             m_taskQueue.pop();
@@ -276,7 +280,6 @@ bool Emulator::run()
         }
     }
 
-    delete emu_if;
     pthread_mutex_lock(&m_queueLock);
     m_threadActive = false;
     m_signalShutdown = false;
@@ -284,6 +287,40 @@ bool Emulator::run()
     pthread_mutex_unlock(&m_queueLock);
 
     return ok;
+}
+
+#endif // NVDLA_NO_THREADS
+
+// Runs one submitted task
+void Emulator::runTask(NvU8* task_mem)
+{
+    EMUInterfaceA emu_if;
+
+    NvDlaDebugPrintf("Work Found!\n");
+
+    EMUTaskDescAccessor task_desc = emu_if.taskDescAccessor(task_mem);
+
+    NvU32 numAddresses = *task_desc.numAddresses();
+    std::vector<NvU8*> mappedAddressList;
+    mappedAddressList.resize(numAddresses);
+
+    // Replace all mem handles with mapped addresses
+    for (NvU32 ii=0; ii<numAddresses; ii++)
+    {
+        void* base = *((void **)task_desc.addressList(ii).hMem());
+        NvU32 offset = *task_desc.addressList(ii).offset();
+
+        if (base == 0) {
+            mappedAddressList[ii] = NULL;
+        }
+        else {
+            mappedAddressList[ii] = (NvU8*)base + offset;
+        }
+    }
+
+    // Process the task
+    processTask(task_mem, mappedAddressList);
+    NvDlaDebugPrintf("Work Done\n");
 }
 
 NvDlaError Emulator::processTask(NvU8* task_mem, std::vector<NvU8*> addressList)

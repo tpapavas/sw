@@ -7,6 +7,9 @@
 #                  umd/out-baremetal-dump
 #   make tests     builds the demo programs (tests/demo); make check also runs them and tests/fileio on gem5
 #                  (GEM5_RISCV_BIN=<a RISC-V gem5.opt>), see platform/README.md
+#   make NO_THREADS=0
+#                  keeps kumd's emulator thread, into umd/out-baremetal...-threads. Bare-metal has no threads yet, so
+#                  that program stops at pthread_create (runtime/src/pthread.c)
 #   make -k        -k: go on after a failed file, to see all errors
 #
 # This file is what joins the two halves (README.md): runtime/ (what kumd needs that bare-metal lacks) is compiled
@@ -20,7 +23,9 @@ UMD  := $(abspath $(HERE)/../../umd)
 DEBUG ?= 0
 # a folder per build: kumd's Makefiles do not notice changed flags, so the two must not share objects
 DUMP ?= 0
-OUT  ?= $(UMD)/out-baremetal$(if $(filter 1,$(DEBUG)),-debug)$(if $(filter 1,$(DUMP)),-dump)
+# 1: no emulator thread, Emulator::submit() runs the task itself (Emulator.cpp)
+NO_THREADS ?= 1
+OUT  ?= $(UMD)/out-baremetal$(if $(filter 1,$(DEBUG)),-debug)$(if $(filter 1,$(DUMP)),-dump)$(if $(filter 0,$(NO_THREADS)),-threads)
 CROSS ?= $(abspath $(HERE)/../../../../../tools/riscv-none-elf/bin)/riscv-none-elf-
 PLATFORM ?= $(HERE)/platform
 RUNTIME  := $(HERE)/runtime
@@ -31,12 +36,14 @@ WARN_FLAGS := -Wno-unused-variable
 # NVDLA_VERILATED    register read protocol of the Verilated NVDLA; must match the gem5 build
 # NVDLA_BAREMETAL    for the few places in kumd's own sources that differ bare-metal (Server.cpp leaves out the
 #                    server mode, which needs a network)
+# NVDLA_NO_THREADS   no emulator thread (NO_THREADS above)
 # _POSIX_*           make newlib's headers declare clock_gettime, nanosleep, CLOCK_MONOTONIC and the pthread functions
 DEFINES := -DNVDLA_VERILATED \
            -DNVDLA_BAREMETAL \
            -D_POSIX_TIMERS \
            -D_POSIX_MONOTONIC_CLOCK \
            -D_POSIX_THREADS \
+           $(if $(filter 1,$(NO_THREADS)),-DNVDLA_NO_THREADS) \
            $(if $(filter 1,$(DUMP)),-DNVDLA_DUMP_BEFORE_SUBMIT)
 
 # the compiler, for the board's instruction set.

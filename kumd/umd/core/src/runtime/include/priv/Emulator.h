@@ -65,6 +65,7 @@ public: // internally facing
 
 protected:
     static void threadFunction(void* arg);
+    void runTask(NvU8* task_mem);
     NvDlaError processTask(NvU8* task_mem, std::vector<NvU8*> addressList);
 
     NvS8 getBpe(EMUBufferDescAccessor buffer);

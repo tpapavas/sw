@@ -4,7 +4,8 @@ kumd was written for Linux. Its sources `#include` headers and call functions th
 does not have. This folder fills those gaps so kumd compiles and links unchanged:
 
 - `include/`: stand-in headers, used for **kumd's compile only**;
-- `src/`: stub functions behind them (and for pthread and libjpeg).
+- `src/`: stub functions behind them (and for pthread and libjpeg). Threads do not work, so kumd is built without its
+  emulator thread (`NO_THREADS=1` in `../Makefile`).
 
 ## The headers
 
