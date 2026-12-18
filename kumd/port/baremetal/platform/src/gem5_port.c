@@ -39,7 +39,8 @@ int metal_tty_putc(int c)
 }
 
 /* printf / puts / fwrite to stdout, and everything written to stderr, end here
- * (both go to the UART). Differs from Metal's gloss/sys_write.c in two ways.
+ * (both go to the UART). Each line that stderr starts is tagged "[stderr] ".
+ * Differs from Metal's gloss/sys_write.c in two ways.
  * Metal takes stdout only, so stderr output was lost. And its return value is
  * wrong: the freedom-metal version the SDK pins (1cec4a2)
  * returns 0 ("nothing written") instead of len. newlib then marks stdout as
@@ -55,13 +56,18 @@ ssize_t _write(int file, const void *ptr, size_t len)
         errno = ENOSYS;
         return -1;
     }
-    if (file == STDERR_FILENO)
-        for (const char *t = "[stderr] "; *t; ++t)
-            metal_tty_putc(*t);
-
+    /* Tag once per line, not once per call: stderr is not buffered, so one line
+     * arrives in several calls (a std::cerr << for each piece). at_line_start is
+     * shared with stdout, as both write to the same UART. */
+    static int at_line_start = 1;
     const char *bptr = ptr;
-    for (size_t i = 0; i < len; ++i)
+    for (size_t i = 0; i < len; ++i) {
+        if (file == STDERR_FILENO && at_line_start)
+            for (const char *t = "[stderr] "; *t; ++t)
+                metal_tty_putc(*t);
         metal_tty_putc(bptr[i]);
+        at_line_start = bptr[i] == '\n';
+    }
     return len;
 }
 /* Metal's file also provides write() as a weak alias; keep that, so nothing
