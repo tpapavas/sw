@@ -15,3 +15,6 @@ make check      # platform self-tests on gem5 (GEM5_RISCV_BIN=<a RISC-V gem5.opt
 ```
 
 A missing function or header goes in `runtime/` if only kumd needs it, and in `platform/` if any program would.
+
+To run the release build with a chosen model and image: `make`, then `./run_kumd.sh`. Each run keeps its results in
+`<workspace>/kumd_runs/<model>__<image>/<date>_<time>/`.
