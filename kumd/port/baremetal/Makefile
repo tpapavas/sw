@@ -5,9 +5,14 @@
 #   make DEBUG=1   not optimised (-O0), for stepping in gdb, into umd/out-baremetal-debug
 #   make DUMP=1    saves what was read (loadable, NVDLA memory) and exits before the first NVDLA task, into
 #                  umd/out-baremetal-dump
+#   make tests     builds the demo programs (tests/demo); make check also runs them and tests/fileio on gem5
+#                  (GEM5_RISCV_BIN=<a RISC-V gem5.opt>), see platform/README.md
 #   make -k        -k: go on after a failed file, to see all errors
 #
-# Then the bare-metal port (nvdla_quantization, baremetal_port/baremetal.mk) links the result into
+# This file is what joins the two halves (README.md): runtime/ (what kumd needs that bare-metal lacks) is compiled
+# with kumd, and platform/ (what any bare-metal program needs on gem5) links the result.
+#
+# platform/baremetal.mk links the result into
 # $(OUT)/port/nvdla_runtime/nvdla_runtime.elf.
 
 HERE := $(patsubst %/,%,$(dir $(abspath $(lastword $(MAKEFILE_LIST)))))
@@ -17,7 +22,8 @@ DEBUG ?= 0
 DUMP ?= 0
 OUT  ?= $(UMD)/out-baremetal$(if $(filter 1,$(DEBUG)),-debug)$(if $(filter 1,$(DUMP)),-dump)
 CROSS ?= $(abspath $(HERE)/../../../../../tools/riscv-none-elf/bin)/riscv-none-elf-
-PORT  ?= $(abspath $(HERE)/../../../../../nvdla_quantization-baremetal/baremetal_port)
+PLATFORM ?= $(HERE)/platform
+RUNTIME  := $(HERE)/runtime
 
 # warnings we silence in the bare-metal build
 WARN_FLAGS := -Wno-unused-variable
@@ -34,10 +40,12 @@ DEFINES := -DNVDLA_VERILATED \
            $(if $(filter 1,$(DUMP)),-DNVDLA_DUMP_BEFORE_SUBMIT)
 
 # the compiler, for the board's instruction set.
-# -I include: our stand-ins for headers that only exist on Linux.
+# -I runtime/include: our stand-ins for headers that only exist on Linux (see runtime/README.md). This flag is for
+#     kumd's compile only. platform/baremetal.mk does not have it (it uses -I platform/include), otherwise these files
+#     would hide newlib's headers of the same names from the SDK.
 # -include compat.h: Linux names mapped to ordinary ones.
-CC := $(CROSS)gcc -march=rv64gc -mabi=lp64d -mcmodel=medany -g $(DEFINES) -I$(HERE)/include \
-      -include $(HERE)/include/compat.h \
+CC := $(CROSS)gcc -march=rv64gc -mabi=lp64d -mcmodel=medany -g $(DEFINES) -I$(RUNTIME)/include \
+      -include $(RUNTIME)/include/compat.h \
       $(WARN_FLAGS)
 
 # MODULE_LD: kumd's ld for the combine step. This toolchain's ld assumes 32 bit unless told otherwise.
@@ -55,14 +63,15 @@ M5OPS := $(UMD)/core/src/runtime/include/gem5/m5ops_plus_riscv.o
 RUNTIME_OBJ := $(OUT)/libnvdla_runtime/libnvdla_runtime.mod.o
 APP_OBJ     := $(OUT)/nvdla_runtime/nvdla_runtime.mod.o
 
-# src/*.c: the code kumd needs and bare-metal lacks (only what is specific to kumd; general things such as threads
-# belong to the port). Our own files, so our own rule.
-STUB_OBJS := $(patsubst $(HERE)/src/%.c,$(OUT)/stubs/%.o,$(wildcard $(HERE)/src/*.c))
+# runtime/src/*.c: the functions kumd calls that bare-metal lacks (opendir, mmap, pthread, jpeg, ...). Compiled here
+# with kumd's flags and linked in as ready-made objects. They are not in platform/src/, because baremetal.mk compiles
+# every file there itself, with the SDK's flags.
+STUB_OBJS := $(patsubst $(RUNTIME)/src/%.c,$(OUT)/stubs/%.o,$(wildcard $(RUNTIME)/src/*.c))
 
-.PHONY: all runtime app stubs link clean
+.PHONY: all runtime app stubs link tests check clean
 all: link
 stubs: $(STUB_OBJS)
-$(OUT)/stubs/%.o: $(HERE)/src/%.c $(HERE)/Makefile $(wildcard $(HERE)/include/*.h)
+$(OUT)/stubs/%.o: $(RUNTIME)/src/%.c $(HERE)/Makefile $(wildcard $(RUNTIME)/include/*.h $(RUNTIME)/include/*/*.h)
 	@mkdir -p $(@D)
 	$(CC) $(if $(filter 1,$(DEBUG)),-O0,-O2) -std=c99 -Wall -I$(UMD)/external/libjpeg-turbo -I$(UMD)/external/include \
 	    -c $< -o $@
@@ -73,7 +82,14 @@ app:
 # The program: what was built above, handed to the port's build as ready-made objects (SRCS is empty). It runs as a
 # make of its own, because baremetal.mk has its own CC, all and clean.
 link: runtime app stubs
-	$(MAKE) -f $(PORT)/baremetal.mk APP=nvdla_runtime SRCS= APP_LIBS="$(APP_OBJ) $(RUNTIME_OBJ) $(STUB_OBJS)" \
+	$(MAKE) -f $(PLATFORM)/baremetal.mk APP=nvdla_runtime SRCS= APP_LIBS="$(APP_OBJ) $(RUNTIME_OBJ) $(STUB_OBJS)" \
 	    CROSS=$(CROSS) DEBUG=$(DEBUG) BUILD=$(OUT)/port
+
+# The self-tests of the platform (they are not kumd): programs in platform/tests/, run on gem5 by their check.sh.
+tests:
+	for a in demo demo_negative timer-interrupt; do $(MAKE) -C $(PLATFORM)/tests/demo APP=$$a CROSS=$(CROSS) || exit 1; done
+check:
+	$(PLATFORM)/tests/demo/check.sh
+	$(PLATFORM)/tests/fileio/check.sh
 clean:
 	rm -rf $(OUT)

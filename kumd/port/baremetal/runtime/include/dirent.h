@@ -2,10 +2,15 @@
  *
  * Why it is needed
  *   The RISC-V toolchain has a <dirent.h>, but on a bare-metal target it includes a <sys/dirent.h> whose only content is
- *   #error "<dirent.h> not supported". 
+ *   #error "<dirent.h> not supported".
  *   kumd includes it from nvdla_os_inf.h, which almost every runtime file
- *   includes (NvDlaDirType holds a DIR pointer), so none of them would compile. This file is found first because
- *   the kumd bare-metal Makefile passes -I for this folder.
+ *   includes (NvDlaDirType holds a DIR pointer), so none of them would compile.
+ *
+ * Why this is a copy of a name the toolchain already has, and why it sits in its own folder
+ *   This is the one stand-in with the same name as a header newlib ships. It only works because the compiler looks in
+ *   the -I folders before its own: kumd's compile has -I runtime/include, so it finds this file first.
+ *   The platform's code (platform/src, the SDK) is compiled without that -I and must keep newlib's real <dirent.h>,
+ *   so this file cannot sit in platform/include, which that compile does see. See runtime/README.md.
  *
  * What it provides: only what kumd's runtime uses
  *   DIR              an opaque type; kumd only keeps a pointer to it
@@ -17,7 +22,7 @@
  *   one, the build fails here and it can be added.
  *
  * What it does not provide: the functions themselves
- *   No library in the toolchain or the SDK defines these three, so we do, in ../src/dirent.c. Bare-metal there are
+ *   No library in the toolchain or the SDK defines these three, so we do, in runtime/src/dirent.c. Bare-metal there are
  *   no folders, only the files linked into the program (memfs), so they print their name and fail.
  *
  * Effect of failing stubs (read from the code, not yet run)

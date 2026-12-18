@@ -1,4 +1,4 @@
-/* The code behind include/dirent.h, and mkdir (declared by newlib, defined nowhere): there are no folders
+/* The code behind runtime/include/dirent.h, and mkdir (declared by newlib, defined nowhere): there are no folders
  * bare-metal, so all of them fail.
  *
  * Each one says when it is called, so that we notice if kumd ever needs more than a failure.

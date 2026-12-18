@@ -6,6 +6,9 @@
  * functions do the same job, and newlib only has those. The calls end up in the port's file support (memfs.c).
  * kumd's umd/port/linux/nvdla_os.c uses them.
  *
+ * Pulled in with -include for kumd's compile only (not the port's own code), like everything in this folder; see
+ * runtime/README.md.
+ *
  * Only #defines here, no #include: this text comes before each source's own first lines, and nvdla_os.c must set
  * _GNU_SOURCE before any system header is read.
  */

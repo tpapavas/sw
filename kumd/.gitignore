@@ -10,3 +10,4 @@
 /umd/out
 /umd/out-baremetal*
 /umd/out-variants
+__pycache__/

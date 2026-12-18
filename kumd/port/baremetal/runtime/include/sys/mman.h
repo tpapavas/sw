@@ -9,7 +9,7 @@
  *   munmap()    in NvDlaFreeMem(), which runs when the runtime unloads a network
  *   PROT_READ, PROT_WRITE, MAP_SHARED, MAP_FAILED    the values mmap() takes and returns
  *
- * The functions are in ../../src/mman.c.
+ * The functions are in runtime/src/mman.c.
  */
 #ifndef KUMD_BAREMETAL_SYS_MMAN_H
 #define KUMD_BAREMETAL_SYS_MMAN_H

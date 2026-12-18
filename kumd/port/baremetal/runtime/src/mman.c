@@ -1,4 +1,4 @@
-/* The code behind include/sys/mman.h. Bare-metal nothing is ever mapped. */
+/* The code behind runtime/include/sys/mman.h. Bare-metal nothing is ever mapped. */
 #include <sys/mman.h>
 #include <errno.h>
 #include <stdio.h>
