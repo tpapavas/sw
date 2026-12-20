@@ -11,8 +11,9 @@
 #
 # Output, in <outdir>:
 #   system.platform.terminal   everything the program printed (the 8250 UART)
+#   simout, simerr             the same, as two files, if the program is built with HOST_PRINT=1 (kumd is)
 #   gem5.log                   gem5's own messages; last line "Exiting @ tick ... (code N)"
-# Both are printed at the end. Exit status = the program's exit code (what main returned / m5_fail
+# They are printed at the end. Exit status = the program's exit code (what main returned / m5_fail
 # code), or 125 if the program did not end through an m5 op (gem5 crashed, or --max-ticks reached).
 #
 # --rtc-freq 10MHz --plic-sources 54 make gem5 match the SDK board description the port is built for
@@ -35,12 +36,16 @@ elif [ -f "$ELF" ]; then PROGRAM=(--binary "$ELF")
 else echo "run.sh: no program folder or ELF $ELF"; exit 2; fi
 
 mkdir -p "$OUT"
+rm -f "$OUT/simout" "$OUT/simerr"      # of an earlier run
 "$GEM5" -d "$OUT" "${GEM5_OPTS[@]}" "$SIM/baremetal.py" "${PROGRAM[@]}" --cpu "$CPU" \
     --rtc-freq 10MHz --plic-sources 54 "${CONFIG_OPTS[@]}" > "$OUT/gem5.log" 2>&1
 rc=$?
 
-echo "---- program output ($OUT/system.platform.terminal) ----"
-cat "$OUT/system.platform.terminal" 2>/dev/null
+for f in system.platform.terminal simout simerr; do
+  [ -s "$OUT/$f" ] || continue
+  echo "---- program output ($OUT/$f) ----"
+  cat "$OUT/$f"
+done
 echo "---- gem5 ($OUT/gem5.log) ----"
 grep -P "Exiting @|fatal|panic|embed_files|warn: (?!.*(badaddr|DRAM device capacity|legacy stat|Sockets disabled|empty loadable))" \
     "$OUT/gem5.log" | head -20

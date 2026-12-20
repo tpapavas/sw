@@ -27,9 +27,11 @@ flowchart TD
    };
    const struct memfs_file memfs_files[] = { { "model.nvdla", file0, sizeof file0 } };
    ```
-   and runs `make` with it into `out/run/app.elf`, which gem5 runs. A new model needs only a new run.
+   and runs `make` with it into `out/run/app.elf`, which gem5 runs on the machine described in the gem5 repo
+   (`configs/example/riscv/baremetal_RTL.py`). A new model needs only a new run.
 5. **In the program:** `fopen("model.nvdla")` works unchanged. A file you write reaches `out/run/<name>` when you
-   close it. `printf` goes to `out/run/system.platform.terminal`.
+   close it. `printf` goes to `out/run/system.platform.terminal`
+   (kumd: `simout` and `simerr`, see `HOST_PRINT` in README.md).
 
 **Debug:** add `--debug` after `--` for a `-O0` build; step with gdb on `out/run/app.elf`.
 

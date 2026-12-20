@@ -10,6 +10,8 @@
 #   make            -> kumd/umd/out-baremetal-tests/release/<APP>/<APP>.elf      (-O2)
 #   make DEBUG=1    -> kumd/umd/out-baremetal-tests/debug/<APP>/<APP>.elf        (-O0, for stepping in gdb)
 #   (BUILD=<folder> chooses another place, as kumd/port/baremetal/Makefile does for kumd itself.)
+#   make HOST_PRINT=1 -> prints straight into the host files simout and simerr, not over the UART (src/gem5_port.c).
+#                      Fast, but not what a real board does. Built in a folder of its own (-hostprint).
 #   make clean      -> removes that build folder. Needed after changing the compiler or the SDK.
 #   make V=1        -> also print the full commands.
 #
@@ -29,8 +31,9 @@ WORKSPACE := $(abspath $(BAREMETAL)/../../../../../..)
 SDK   ?= $(WORKSPACE)/tools/freedom-e-sdk
 CROSS ?= $(WORKSPACE)/tools/riscv-none-elf/bin/riscv-none-elf-
 DEBUG ?= 0
+HOST_PRINT ?= 0
 Q := $(if $(filter 1,$(V)),,@)
-BUILD ?= $(KUMD)/umd/out-baremetal-tests/$(if $(filter 1,$(DEBUG)),debug,release)
+BUILD ?= $(KUMD)/umd/out-baremetal-tests/$(if $(filter 1,$(DEBUG)),debug,release)$(if $(filter 1,$(HOST_PRINT)),-hostprint)
 ELF   ?= $(BUILD)/$(APP)/$(APP).elf
 FILE_TABLE ?= $(BAREMETAL)/no_files.c
 
@@ -63,6 +66,10 @@ APP_OBJS      := $(call objs,$(BUILD)/$(APP),$(SRCS))
 # Metal's clock_gettime divides the timer by 32768 Hz unless told its rate. The board's timer runs at 10 MHz, the
 # same rate sim/run.sh gives gem5 (--rtc-freq 10MHz).
 $(GLOSS_OBJS): CFLAGS += -DMTIME_RATE_HZ_DEF=10000000
+
+ifeq ($(HOST_PRINT),1)
+$(OVERRIDE_OBJS): CFLAGS += -DHOST_PRINT
+endif
 
 # The names Metal's sources #include, pointing at the board's headers (nothing copied or changed).
 BOARD_HEADERS := $(addprefix $(BUILD)/baremetal/include/metal/,machine.h machine/inline.h machine/platform.h)

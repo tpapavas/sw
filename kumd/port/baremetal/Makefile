@@ -10,6 +10,9 @@
 #   make NO_THREADS=0
 #                  keeps kumd's emulator thread, into umd/out-baremetal...-threads. Bare-metal has no threads yet, so
 #                  that program stops at pthread_create (runtime/src/pthread.c)
+#   make HOST_PRINT=0
+#                  prints over the UART, as on a real board, into umd/out-baremetal...-uart. Very slow with the NVDLA.
+#                  Default 1: straight into the host files simout and simerr, as in SE (platform/src/gem5_port.c)
 #   make -k        -k: go on after a failed file, to see all errors
 #
 # This file is what joins the two halves (README.md): runtime/ (what kumd needs that bare-metal lacks) is compiled
@@ -25,7 +28,9 @@ DEBUG ?= 0
 DUMP ?= 0
 # 1: no emulator thread, Emulator::submit() runs the task itself (Emulator.cpp)
 NO_THREADS ?= 1
-OUT  ?= $(UMD)/out-baremetal$(if $(filter 1,$(DEBUG)),-debug)$(if $(filter 1,$(DUMP)),-dump)$(if $(filter 0,$(NO_THREADS)),-threads)
+# 1: printing takes almost no simulated time
+HOST_PRINT ?= 1
+OUT  ?= $(UMD)/out-baremetal$(if $(filter 1,$(DEBUG)),-debug)$(if $(filter 1,$(DUMP)),-dump)$(if $(filter 0,$(NO_THREADS)),-threads)$(if $(filter 0,$(HOST_PRINT)),-uart)
 CROSS ?= $(abspath $(HERE)/../../../../../tools/riscv-none-elf/bin)/riscv-none-elf-
 PLATFORM ?= $(HERE)/platform
 RUNTIME  := $(HERE)/runtime
@@ -90,7 +95,7 @@ app:
 # make of its own, because baremetal.mk has its own CC, all and clean.
 link: runtime app stubs
 	$(MAKE) -f $(PLATFORM)/baremetal.mk APP=nvdla_runtime SRCS= APP_LIBS="$(APP_OBJ) $(RUNTIME_OBJ) $(STUB_OBJS)" \
-	    CROSS=$(CROSS) DEBUG=$(DEBUG) BUILD=$(OUT)/port
+	    CROSS=$(CROSS) DEBUG=$(DEBUG) HOST_PRINT=$(HOST_PRINT) BUILD=$(OUT)/port
 
 # The self-tests of the platform (they are not kumd): programs in platform/tests/, run on gem5 by their check.sh.
 tests:

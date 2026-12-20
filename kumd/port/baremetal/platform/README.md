@@ -23,7 +23,7 @@ make check GEM5_RISCV_BIN=<path to a RISC-V gem5.opt>        # self-tests of thi
 3. runs the file test (`tests/fileio`), whose program gem5 builds when it starts.
 
 Each run's output goes to `kumd/umd/out-baremetal-tests/m5out_minor_<name>/`:
-- `system.platform.terminal`: everything the program printed;
+- `system.platform.terminal`: everything the program printed over the UART (with `HOST_PRINT=1`: `simout` and `simerr`);
 - `gem5.log`: gem5's own messages. Its last line says how the program ended, e.g.
   `Exiting @ tick … because m5_exit instruction encountered (code 0)`.
 
@@ -38,7 +38,7 @@ Each run's output goes to `kumd/umd/out-baremetal-tests/m5out_minor_<name>/`:
 | `include/m5ops.h` | ours | m5 ops: special instructions that stop gem5 (`m5_exit`, `m5_fail`), dump stats, or write a host file (`m5_write_file`) |
 | `src/memfs.c`, `include/memfs.h`, `no_files.c` | ours | files: `fopen`/`open`/`ifstream` of files linked into the program, writes sent to the host (section "Files" below) |
 | `baremetal.mk` | ours | how a program is built: the one place with paths and compiler flags |
-| `sim/baremetal.py`, `sim/run.sh` | ours | the gem5 side: the system config and how to run a program |
+| `sim/baremetal.py`, `sim/run.sh` | ours | the gem5 side: builds the program and runs it. The machine itself (CPU, caches, memory map) is `configs/example/riscv/baremetal_RTL.py` in the gem5 repo; its header compares it with the SE setup |
 | `sim/embed_files.py` | ours | before the simulation starts: writes `files.c` for `--loadable`, `--image`, `--file` and runs `make` |
 | `tests/demo/` | ours | demo and self-test: printf, malloc, time, a timer interrupt, 3 PLIC interrupts |
 | `tests/fileio/` | ours | self-test of the files support with the LeNet5 loadable and a PGM image |
@@ -61,6 +61,13 @@ Metal's `clock_gettime` needs no override, only the board's timer rate: `baremet
 object files whole. From the SDK libraries it then takes only what is still missing, so Metal's `tty.c`,
 `shutdown.c`, `sys_gettimeofday.c`, `sys_write.c` and the file stubs are never linked. Every `src/*.c` is linked into
 every program. The link map (`<elf>.map`) shows this.
+
+## The gem5 machine
+
+It is described in the gem5 repo, `configs/example/riscv/baremetal_RTL.py`, next to the team's SE configs, and follows
+them: CPU, L1/L2 caches, DRAM type, the NVDLA and the memory shared with it. The header of that file lists what is the
+same as in SE and what is not. Its options (`--l2-size`, `--ddr-type`, `--embed-spm-size`, ...) are given after `--` in
+`run.sh`. The NVDLA is always there; it is simulated only from a program's first register read on.
 
 ## gem5 vs the board description
 
@@ -91,6 +98,7 @@ include ../../baremetal.mk
 |---|---|
 | `make` | `kumd/umd/out-baremetal-tests/release/<APP>/<APP>.elf` (`-O2`) |
 | `make DEBUG=1` | `kumd/umd/out-baremetal-tests/debug/<APP>/<APP>.elf` (`-O0`) |
+| `make HOST_PRINT=1` | prints with one m5 op per call straight into the host files `simout` and `simerr`, in a `-hostprint` build folder. The UART costs about 600 cycles per character, which is very slow once the NVDLA is simulated. kumd uses this by default; the self-tests use the UART |
 | `make V=1` | also prints the full commands |
 | `make clean` | removes the build folder; needed after changing the compiler or the SDK |
 
@@ -163,20 +171,19 @@ only to cross-check that a result doesn't depend on the CPU model.
 |---|---|
 | RISC-V GCC | xPack riscv-none-elf-gcc 15.2.0-1 |
 | freedom-e-sdk | 4518a22 (2024-07-01), with its pinned freedom-metal 1cec4a2 (2021-08) |
-| gem5 | tpapavas/gem5 branch `nvdla-dev-uci-riscv` at ec1136b, plain, no extra patches needed |
+| gem5 | tpapavas/gem5 branch `nvdla-dev-uci-riscv` at ec1136b, plus our `configs/example/riscv/baremetal_RTL.py` (the machine) |
 
 Pins are in `scripts/setup/fetch_baremetal_tools.sh` in the nvdla_quantization repo.
 
-Result of `make check` (2026-12-12; fileio uses the LeNet5 fp16 nv_full loadable and `eight_invert.pgm`):
+Result of `make check` (2026-12-20, on the machine with caches; fileio uses the LeNet5 fp16 nv_full loadable and `eight_invert.pgm`):
 
 | run | expected | result | ended at tick |
 |---|---|---|---|
-| demo | exit code 0 (PASS) | ✓ | 36,309,557,000 |
-| demo_negative | exit code 1 (PLIC test FAILs on purpose) | ✓ | 37,338,789,000 |
-| timer-interrupt | exit code 0 | ✓ | 41,433,000 |
-| fileio (all files) | exit code 0, copies equal (`cmp`) | ✓ | 213,174,319,000 |
-| fileio_no_pgm | exit code 1 (pgm not passed) | ✓ | 212,046,735,000 |
-| fileio_no_files | exit code 1 | ✓ | 492,916,000 |
+| demo | exit code 0 (PASS) | ✓ | 7,236,665,000 |
+| demo_negative | exit code 1 (PLIC test FAILs on purpose) | ✓ | 8,266,285,000 |
+| timer-interrupt | exit code 0 | ✓ | 25,761,000 |
+| fileio (all files) | exit code 0, copies equal (`cmp`) | ✓ | 31,724,834,000 |
+| fileio_no_pgm | exit code 1 (pgm not passed) | ✓ | 31,033,755,000 |
+| fileio_no_files | exit code 1 | ✓ | 151,140,000 |
 
-End ticks depend on where code lands in memory (this system has no caches): the same demo program, linked by the
-earlier build script, ran the same number of instructions but ended at 43.3 G ticks.
+End ticks change with the machine's options and with where code lands in memory; the exit codes are what counts.

@@ -4,27 +4,30 @@
 #   ./run_kumd.sh                    pick a model, then an image, from numbered lists
 #   ./run_kumd.sh <model> [<image>]  name them: any part of the file name; a list is shown if several match
 #
-# Every run keeps its own folder, <workspace>/kumd_runs/<model>__<image>/<date>_<time>/, outside this repository:
-# output.dimg, system.platform.terminal, gem5.log
-# Environment: MODELS_DIR (folder with nn_suite/ and test_suite/), GEM5_RISCV_BIN (a RISC-V gem5.opt),
-# RUNS_DIR (where the results go)
+# Every run keeps its own folder, <workspace>/kumd_runs/baremetal/<model>__<image>/<date>_<time>/, outside this repository:
+# output.dimg, gem5.log (the simulator's messages), and what the program printed: simout (stdout) and simerr (stderr), as
+# in SE
+# Environment: MODELS_DIR (folder with nn_suite/ and test_suite/), GEM5_RISCV_BIN (see platform/sim/run.sh),
+# RUNS_DIR (where the results go), MAX_TICKS (gem5 stops a program that has not ended by then; 10^12 = 1 simulated
+# second, about 3 minutes of real time)
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 WORKSPACE=$(cd "$HERE/../../../../.." && pwd)
 MODELS_DIR=${MODELS_DIR:-$WORKSPACE/nvdla_resources/models/nvdla}
-export GEM5_RISCV_BIN=${GEM5_RISCV_BIN:-$WORKSPACE/tasks/13_riscv_gem5_build/gem5-riscv/build/RISCV/gem5.opt}
 OUT=$HERE/../../umd/out-baremetal
-RUNS_DIR=${RUNS_DIR:-$WORKSPACE/kumd_runs}
+RUNS_DIR=${RUNS_DIR:-$WORKSPACE/kumd_runs/baremetal}
 
 die() { echo "run_kumd.sh: $*" >&2; exit 2; }
 [ -f "$OUT/port/nvdla_runtime/nvdla_runtime.elf" ] || die "no release build yet: run make (task 'Build kumd bare-metal (release)')"
 
-# why a model cannot finish bare-metal today (empty: it can)
+# what to know before choosing a model: why it cannot finish bare-metal today, or that it is slow (empty: neither)
 limits() {
-  case $1 in
+  case ${1##*/} in
     *_CPU.nvdla) ;;
-    *nonet* | *lenet*) echo "  [needs NVDLA]" ;;
-    *) echo "  [needs NVDLA and JPEG]" ;;      # the other networks take .jpg images
+    *_nv_small_*) echo "  [needs a gem5 with the nv_small NVDLA]" ;;      # ours is built with nv_full
+    nonet_*) ;;
+    lenet*) echo "  [NVDLA: slow, about an hour or more]" ;;
+    *) echo "  [needs JPEG]" ;;      # the other networks take .jpg images
   esac
 }
 
@@ -51,7 +54,7 @@ choose() {
   fi
 }
 
-# models: the ones that run today (*_CPU) first
+# models: the quick ones (*_CPU, no NVDLA) first
 mapfile -t models < <(find "$MODELS_DIR" -name '*_CPU.nvdla' | sort; find "$MODELS_DIR" -name '*.nvdla' ! -name '*_CPU.nvdla' | sort)
 [ ${#models[@]} -gt 0 ] || die "no *.nvdla under $MODELS_DIR (set MODELS_DIR)"
 choose model "${1:-}" "${models[@]}"
@@ -86,10 +89,17 @@ echo "model: $model"
 echo "image: $image"
 rc=0
 "$HERE/platform/sim/run.sh" "$HERE" "$run" minor -- --loadable "$model" --image "$image" \
-  --dram 0x20000000:240MiB --normalize 255.0 "${extra[@]}" || rc=$?
+  --l2-size 4MB --embed-spm-size 4MiB --embed-spm-lat 2 --normalize 255.0 --max-ticks "${MAX_TICKS:-10000000000000}" "${extra[@]}" || rc=$?
+
+# Only if kumd printed over the UART (make HOST_PRINT=0): that is one output, in which the port starts every stderr line
+# with "[stderr] " (platform/src/gem5_port.c). Split it.
+if [ -s "$run/system.platform.terminal" ]; then
+  sed '/^\[stderr\] /d' "$run/system.platform.terminal" > "$run/simout"
+  sed -n 's/^\[stderr\] //p' "$run/system.platform.terminal" > "$run/simerr"
+fi
 
 echo
 echo "exit code: $rc"
 if [ -f "$run/output.dimg" ]; then echo "output:    $(realpath "$run/output.dimg")"; else echo "output:    none written"; fi
-echo "printout:  $(realpath "$run")/system.platform.terminal"
+echo "printout:  $(realpath "$run")/{simout,simerr}"
 exit $rc

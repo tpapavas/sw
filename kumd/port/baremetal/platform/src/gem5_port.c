@@ -38,8 +38,24 @@ int metal_tty_putc(int c)
     return 0;
 }
 
-/* printf / puts / fwrite to stdout, and everything written to stderr, end here
- * (both go to the UART). Each line that stderr starts is tagged "[stderr] ".
+#ifdef HOST_PRINT
+/* Built with HOST_PRINT=1 (baremetal.mk): what the program prints goes straight into the host files simout and simerr
+ * in gem5's output folder, the names gem5 SE uses, with one m5 op per call instead of two UART accesses per character.
+ * It takes almost no simulated time, as in SE. That matters with the NVDLA: gem5 simulates it on every cycle, also
+ * while the program prints. */
+static void print_to_host(int file, const void *ptr, size_t len)
+{
+    static uint64_t out_len, err_len;       /* how much each file has so far */
+    uint64_t *done = file == STDERR_FILENO ? &err_len : &out_len;
+    if (len == 0)
+        return;
+    m5_write_file(ptr, len, *done, file == STDERR_FILENO ? "simerr" : "simout");
+    *done += len;
+}
+#endif
+
+/* printf / puts / fwrite to stdout, and everything written to stderr, end here. Both go to the UART (or to the host,
+ * see HOST_PRINT above). On the UART, each line that stderr starts is tagged "[stderr] ".
  * Differs from Metal's gloss/sys_write.c in two ways.
  * Metal takes stdout only, so stderr output was lost. And its return value is
  * wrong: the freedom-metal version the SDK pins (1cec4a2)
@@ -56,6 +72,9 @@ ssize_t _write(int file, const void *ptr, size_t len)
         errno = ENOSYS;
         return -1;
     }
+#ifdef HOST_PRINT
+    print_to_host(file, ptr, len);
+#else
     /* Tag once per line, not once per call: stderr is not buffered, so one line
      * arrives in several calls (a std::cerr << for each piece). at_line_start is
      * shared with stdout, as both write to the same UART. */
@@ -68,6 +87,7 @@ ssize_t _write(int file, const void *ptr, size_t len)
         metal_tty_putc(bptr[i]);
         at_line_start = bptr[i] == '\n';
     }
+#endif
     return len;
 }
 /* Metal's file also provides write() as a weak alias; keep that, so nothing
