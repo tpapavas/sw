@@ -9,7 +9,8 @@
 # in SE
 # Environment: MODELS_DIR (folder with nn_suite/ and test_suite/), GEM5_RISCV_BIN (see platform/sim/run.sh),
 # RUNS_DIR (where the results go), MAX_TICKS (gem5 stops a program that has not ended by then; 10^12 = 1 simulated
-# second, about 3 minutes of real time)
+# second, about 3 minutes of real time), GEM5_FLAGS (extra options for gem5 itself, before the script: e.g.
+# GEM5_FLAGS=--debug-flags=NvDlaDeviceSE, which makes the NVDLA print every register access it gets from the CPU)
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 WORKSPACE=$(cd "$HERE/../../../../.." && pwd)
@@ -88,7 +89,9 @@ extra=()
 echo "model: $model"
 echo "image: $image"
 rc=0
-"$HERE/platform/sim/run.sh" "$HERE" "$run" minor -- --loadable "$model" --image "$image" \
+# GEM5_FLAGS is split into words on purpose (several options)
+# shellcheck disable=SC2086
+"$HERE/platform/sim/run.sh" "$HERE" "$run" minor ${GEM5_FLAGS:-} -- --loadable "$model" --image "$image" \
   --l2-size 4MB --embed-spm-size 4MiB --embed-spm-lat 2 --normalize 255.0 --max-ticks "${MAX_TICKS:-10000000000000}" "${extra[@]}" || rc=$?
 
 # Only if kumd printed over the UART (make HOST_PRINT=0): that is one output, in which the port starts every stderr line

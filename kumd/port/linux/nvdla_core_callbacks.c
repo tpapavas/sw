@@ -404,12 +404,33 @@ void dla_start_count_cdma_wt_1(void *driver_context) {}
 void dla_end_count_cdma_wt_1(void *driver_context) {}
 #endif
 
+#ifdef NVDLA_MMIO
+/* Bare-metal (port/baremetal, make MMIO=1): the registers are memory, as on real hardware. Register `addr` of NVDLA
+ * `current_dla_id` is at base + current_dla_id * stride + addr. base is 0x40000000 (nvdla_gem.c); the stride must
+ * equal NVDLA_PIO_STRIDE in gem5's configs/example/riscv/baremetal_RTL.py. 0x20000 and 0x20004 are not NVDLA
+ * registers but gem5's (NvDlaDeviceSE::read()). Not for SE: it has no mapping for these addresses. */
+#define NVDLA_REGS_STRIDE 0x20040UL
+
+/* volatile: every access really happens, in program order (a register can change by itself) */
+static volatile uint32_t *nvdla_reg_ptr(struct nvdla_device *nvdla_dev, uint32_t addr)
+{
+	return (volatile uint32_t *)((char *)nvdla_dev->base +
+			nvdla_dev->current_dla_id * NVDLA_REGS_STRIDE + addr);
+}
+#endif
+
 void dla_reg_write(void *driver_context, uint32_t addr, uint32_t reg)
 {
 	struct nvdla_device *nvdla_dev =
 			(struct nvdla_device *)driver_context;
 
+#ifdef NVDLA_MMIO
+	/* as writel(): what was written to memory before reaches it before the NVDLA sees this register write */
+	__asm__ volatile("fence iorw, iorw");
+	*nvdla_reg_ptr(nvdla_dev, addr) = reg;
+#else
 	m5_nvdla_write_reg(nvdla_dev->current_dla_id, reg, addr);
+#endif
 	return;
 
 	/*
@@ -425,7 +446,12 @@ uint32_t dla_reg_read(void *driver_context, uint32_t addr)
 	struct nvdla_device *nvdla_dev =
 			(struct nvdla_device *)driver_context;
 
-#ifdef NVDLA_VERILATED
+#if defined(NVDLA_MMIO)
+	uint32_t value = *nvdla_reg_ptr(nvdla_dev, addr);
+	/* as readl(): memory is read only after this register (it may say that the NVDLA has written it) */
+	__asm__ volatile("fence iorw, iorw");
+	return value;
+#elif defined(NVDLA_VERILATED)
 	return m5_nvdla_read_reg(nvdla_dev->current_dla_id, addr); 
 #else
 	m5_nvdla_read_reg(nvdla_dev->current_dla_id, addr);
